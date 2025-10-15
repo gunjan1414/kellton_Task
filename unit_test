@@ -1,0 +1,22 @@
+from fastapi.testclient import TestClient
+from app.main import app
+
+client = TestClient(app)
+
+def test_reject_bad_ext():
+    files = {"file": ("x.txt", b"hello", "text/plain")}
+    r = client.post("/upload", files=files)
+    assert r.status_code == 400
+
+def test_upload_docx_sample(tmp_path):
+    # create small docx
+    from docx import Document
+    p = tmp_path / "sample.docx"
+    doc = Document()
+    doc.add_paragraph("This is a sample. This go wrong.")
+    doc.save(p)
+    with open(p, "rb") as f:
+        r = client.post("/upload", files={"file": ("sample.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")})
+    assert r.status_code == 200
+    data = r.json()
+    assert "report_id" in data
